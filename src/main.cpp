@@ -7,6 +7,8 @@
 #include <wrl/client.h>
 #include <cmath>
 #include <algorithm>
+#include <array>
+#include <fstream>
 #pragma comment(lib,"d3d11.lib")
 #pragma comment(lib,"dxgi.lib")
 using Microsoft::WRL::ComPtr;
@@ -14,12 +16,17 @@ static ComPtr<ID3D11Device> device;
 static ComPtr<ID3D11DeviceContext> context;
 static ComPtr<IDXGISwapChain> swapChain;
 static ComPtr<ID3D11RenderTargetView> target;
-enum class Screen { Menu, Race, Garage, Options };
+enum class Screen { Menu, Race, Garage, Characters, Options };
 static Screen screen=Screen::Menu;
 static bool running=true;
 static float carX=0.0f, speed=0.0f, roadOffset=0.0f;
 static bool leftDown=false, rightDown=false, accelDown=false, brakeDown=false, boostDown=false;
 static int clientW=1280, clientH=720;
+static constexpr int CharacterCount=18, CharacterPrice=250;
+static int credits=1000, selectedCharacter=0;
+static std::array<bool,CharacterCount> unlocked{};
+static void saveProgress(){std::ofstream f("apex_velocity_save.txt",std::ios::trunc);if(!f)return;unsigned int mask=0;for(int i=0;i<CharacterCount;i++)if(unlocked[i])mask|=(1u<<i);f<<credits<<" "<<selectedCharacter<<" "<<mask;}
+static void loadProgress(){unlocked.fill(false);unlocked[0]=true;std::ifstream f("apex_velocity_save.txt");if(!f)return;unsigned int mask=1;int c=credits,s=0;if(f>>c>>s>>mask){credits=std::clamp(c,0,9999999);selectedCharacter=std::clamp(s,0,CharacterCount-1);for(int i=0;i<CharacterCount;i++)unlocked[i]=(mask&(1u<<i))!=0;unlocked[0]=true;if(!unlocked[selectedCharacter])selectedCharacter=0;}}
 static void clearInput(){leftDown=rightDown=accelDown=brakeDown=boostDown=false;}
 static void resize(UINT w,UINT h){
  if(!device||!swapChain||!w||!h)return;
@@ -59,9 +66,9 @@ static void drawMenu(HDC dc,float time){
  for(int i=0;i<18;i++){int x=(i*173+(int)(time*22))%(clientW+80)-40,y=70+(i*71)%550;fill(dc,x,y,x+2,y+2,RGB(50,90,120));}
  fill(dc,0,0,clientW,8,RGB(0,190,255));label(dc,L"APEX",72,66,58,RGB(245,250,255),true);
  label(dc,L"VELOCITY",76,126,24,RGB(0,190,255),true);label(dc,L"OWN THE CIRCUIT.",76,190,17,RGB(160,185,205),true);
- label(dc,L"Your racing starts here.",76,224,18,RGB(205,218,232));
+ label(dc,L"Your racing starts here.",76,224,18,RGB(205,218,232));wchar_t wallet[80];swprintf_s(wallet,L"CREDITS  %d",credits);label(dc,wallet,76,263,17,RGB(255,210,80),true);
  button(dc,76,300,245,54,L"START RACE",true);button(dc,76,370,245,50,L"VEHICLE GARAGE");
- button(dc,76,436,245,50,L"OPTIONS");button(dc,76,502,245,50,L"EXIT GAME");
+ button(dc,76,436,245,50,L"DRIVER CHARACTERS");button(dc,76,502,245,50,L"OPTIONS");button(dc,76,568,245,50,L"EXIT GAME");
  label(dc,L"FORMULA  /  SUPERBIKE",76,610,15,RGB(105,145,170),true);label(dc,L"BUILD  0.1  |  DIRECTX 11",76,642,13,RGB(90,112,135));
  int cx=clientW-360+(int)(std::sin(time*.65f)*18);fill(dc,clientW-640,470,clientW-70,476,RGB(0,125,170));
  drawCar(dc,cx,360,2.15f,time*2.0f);label(dc,L"APEX VELOCITY",clientW-520,520,23,RGB(235,245,255),true);
@@ -81,6 +88,19 @@ static void drawRace(HDC dc,float time){
  label(dc,L"W / UP  ACCELERATE     A D / ARROWS  STEER",36,clientH-48,14,RGB(225,235,245),true);
  label(dc,L"SPACE  BOOST     S / DOWN  BRAKE     ESC  MENU",36,clientH-25,13,RGB(140,170,190));
 }
+static void drawCharacters(HDC dc){
+ fill(dc,0,0,clientW,clientH,RGB(7,13,24));fill(dc,0,0,clientW,8,RGB(0,190,255));
+ label(dc,L"DRIVER ROSTER",48,34,34,RGB(245,250,255),true);
+ wchar_t wallet[80];swprintf_s(wallet,L"CREDITS  %d",credits);label(dc,wallet,clientW-250,48,19,RGB(255,210,80),true);
+ label(dc,L"Select a driver or spend 250 credits to unlock one.",50,83,15,RGB(160,185,205));
+ for(int i=0;i<CharacterCount;i++){int col=i%6,row=i/6,x=48+col*195,y=125+row*155;bool owned=unlocked[i],sel=selectedCharacter==i;
+ fill(dc,x,y,x+175,y+132,sel?RGB(0,92,125):(owned?RGB(20,42,58):RGB(27,31,42)),10);
+ fill(dc,x+60,y+12,x+115,y+67,owned?RGB(0,185,220):RGB(73,79,91),8);
+ fill(dc,x+76,y+22,x+99,y+45,RGB(235,205,165),5);fill(dc,x+70,y+47,x+105,y+66,owned?RGB(30+(i*23)%150,90+(i*17)%100,160):RGB(75,80,90),4);
+ wchar_t name[40];swprintf_s(name,L"DRIVER %c",L'A'+i);label(dc,name,x+14,y+76,14,RGB(240,245,250),true);
+ label(dc,sel?L"SELECTED":(owned?L"UNLOCKED - SELECT":L"LOCKED - 250 CREDITS"),x+14,y+103,11,sel?RGB(110,235,255):(owned?RGB(125,225,170):RGB(255,190,100)),true);}
+ button(dc,48,615,190,48,L"BACK TO MENU",true);
+}
 static void drawPanel(HDC dc,const wchar_t*heading,const wchar_t*line){
  fill(dc,0,0,clientW,clientH,RGB(7,13,24));fill(dc,0,0,clientW,8,RGB(0,190,255));
  label(dc,L"APEX VELOCITY",70,54,19,RGB(0,190,255),true);label(dc,heading,70,135,42,RGB(245,250,255),true);
@@ -89,7 +109,7 @@ static void drawPanel(HDC dc,const wchar_t*heading,const wchar_t*line){
 static void renderOverlay(HWND hwnd,float time){
  HDC dc=GetDC(hwnd);if(!dc)return;
  if(screen==Screen::Menu)drawMenu(dc,time);else if(screen==Screen::Race)drawRace(dc,time);
- else if(screen==Screen::Garage)drawPanel(dc,L"VEHICLE GARAGE",L"Vehicle selection and tuning are coming in the next milestone.");
+ else if(screen==Screen::Characters)drawCharacters(dc);else if(screen==Screen::Garage)drawPanel(dc,L"VEHICLE GARAGE",L"Vehicle selection and tuning are coming in the next milestone.");
  else drawPanel(dc,L"OPTIONS",L"Controls: WASD or arrow keys, Space for boost, Escape for menu.");
  ReleaseDC(hwnd,dc);
 }
@@ -111,8 +131,13 @@ static LRESULT CALLBACK wndproc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
   if(screen==Screen::Menu){
    if(x>=76&&x<=321&&y>=300&&y<=354){screen=Screen::Race;speed=0;carX=0;roadOffset=0;clearInput();}
    else if(x>=76&&x<=321&&y>=370&&y<=420)screen=Screen::Garage;
-   else if(x>=76&&x<=321&&y>=436&&y<=486)screen=Screen::Options;
-   else if(x>=76&&x<=321&&y>=502&&y<=552){running=false;DestroyWindow(hwnd);}
+   else if(x>=76&&x<=321&&y>=436&&y<=486)screen=Screen::Characters;
+   else if(x>=76&&x<=321&&y>=502&&y<=552)screen=Screen::Options;
+   else if(x>=76&&x<=321&&y>=568&&y<=618){running=false;DestroyWindow(hwnd);}
+  }else if(screen==Screen::Characters){
+   if(y>=615&&y<=663&&x>=48&&x<=238)screen=Screen::Menu;
+   else if(y>=125&&y<590&&x>=48&&x<48+6*195){int col=(x-48)/195,row=(y-125)/155,index=row*6+col;
+    if(index>=0&&index<CharacterCount){if(unlocked[index])selectedCharacter=index;else if(credits>=CharacterPrice){credits-=CharacterPrice;unlocked[index]=true;selectedCharacter=index;}saveProgress();}}
   }else if((screen==Screen::Garage||screen==Screen::Options)&&x>=72&&x<=292&&y>=300&&y<=352)screen=Screen::Menu;
   return 0;
  }
@@ -120,6 +145,7 @@ static LRESULT CALLBACK wndproc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
  return DefWindowProcW(hwnd,msg,wp,lp);
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show){
+ loadProgress();
  const wchar_t*cls=L"ApexVelocityWindow";WNDCLASSW wc{};wc.lpfnWndProc=wndproc;wc.hInstance=instance;wc.lpszClassName=cls;wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
  if(!RegisterClassW(&wc))return 1;
  RECT r{0,0,1280,720};AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
