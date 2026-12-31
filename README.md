@@ -15,3 +15,20 @@ Every push to `main` runs the Windows workflow. Open **Actions**, select the suc
 
 ## Current scope and honest status
 This is an early DirectX 11 foundation, not the completed racing game. Vehicle physics, Formula/Superbike race modes, track rules, sculpting, rigging, tessellation, shadows, volumetrics, motion blur, particle systems, and finished 3D assets are not yet integrated in this repository. Those systems must be implemented and tested in later milestones. No prebuilt EXE is committed; GitHub Actions builds it.
+
+
+## Start screen and prototype controls
+
+The current prototype now has a clickable animated title screen with Start Race, Vehicle Garage, Options, and Exit. Start Race opens a basic driving test scene. Use **W / Up** to accelerate, **S / Down** to brake, **A / D** or arrow keys to steer, **Space** for boost, and **Esc** to return to the menu.
+
+This is still an early 2D driving prototype rendered over the DirectX 11 window. It is not yet a finished 3D racing simulator, and the garage/options panels are placeholders.
+
+## Blender vehicle animation source
+
+The Blender generator is at \`assets/blender/create_apex_vehicle.py\`. With Blender 4.x installed, run it from a terminal:
+
+\`\`\`bash
+blender --background --python assets/blender/create_apex_vehicle.py
+\`\`\`
+
+It creates an original formula-style vehicle scene with keyframed wheel rotation and body movement, then saves \`ApexVelocity_AnimatedCar.blend\` and exports \`ApexVelocity_AnimatedCar.glb\` in the project directory. The exported GLB is an authoring asset; loading and rendering it inside the game is a separate integration step and is not claimed as complete yet.
