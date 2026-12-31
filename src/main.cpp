@@ -3,8 +3,7 @@
 #include <d3d11.h>
 #include <dxgi.h>
 #include <wrl/client.h>
-#include <string>
-#include <algorithm>
+#include <cmath>
 #pragma comment(lib,"d3d11.lib")
 #pragma comment(lib,"dxgi.lib")
 using Microsoft::WRL::ComPtr;
@@ -49,7 +48,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE, PWSTR,int show) {
   if(!running) break;
   if(target) {
    const float t=static_cast<float>(GetTickCount64())*0.00025f;
-   float c[4]={0.025f+0.015f*(1.0f+sinf(t)),0.045f,0.085f+0.025f*(1.0f+cosf(t)),1.0f};
+   float c[4]={0.025f+0.015f*(1.0f+std::sinf(t)),0.045f,0.085f+0.025f*(1.0f+std::cosf(t)),1.0f};
    context->OMSetRenderTargets(1,target.GetAddressOf(),nullptr);
    context->ClearRenderTargetView(target.Get(),c);
    swapChain->Present(1,0);
