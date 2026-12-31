@@ -32,3 +32,10 @@ blender --background --python assets/blender/create_apex_vehicle.py
 \`\`\`
 
 It creates an original formula-style vehicle scene with keyframed wheel rotation and body movement, then saves \`ApexVelocity_AnimatedCar.blend\` and exports \`ApexVelocity_AnimatedCar.glb\` in the project directory. The exported GLB is an authoring asset; loading and rendering it inside the game is a separate integration step and is not claimed as complete yet.
+
+
+## Driver roster and credits prototype
+
+The title screen includes a driver roster with 18 slots (Driver A–R). A new save starts with 1,000 credits and Driver A unlocked; each additional driver costs 250 credits. Selecting or unlocking a driver updates the local `apex_velocity_save.txt` progress file in the game's working directory. This is a local prototype economy: race rewards, cloud saves, and anti-tamper handling are not implemented yet.
+
+The supplied Kenney Blocky Characters 2.0 pack contains 18 GLB character models and is CC0 licensed. The current roster screen uses temporary 2D preview figures; the GLB files have not yet been added to the repository or loaded by the game renderer. Actual 3D character previews and in-game character rigs remain to be integrated.
